@@ -1,15 +1,15 @@
 # API 명세서
 
 > 기능 ID는 [기능 명세서](feature-spec.md)를 따른다.
-> 와이어프레임에 없지만 직접 정한 내용은 **(결정)** 으로 표시했다.
+> 공개 API는 [노션 기획서](https://app.notion.com/p/41497daea4da8054bda0d205817cb17d)를 기준으로 한다. 초기 로컬 구현은 README의 테스트 회원 범위를 따른다.
 
 ## 0. 공통 규약
 
 | 항목 | 규칙 |
 | --- | --- |
-| 기본 경로 | 모든 API는 `/api`로 시작한다. |
-| 데이터 형식 | 요청·응답 본문은 JSON(UTF-8). 필드 이름은 `camelCase`. 파일이 들어가는 요청만 `multipart/form-data`. |
-| 인증 | **세션 방식** (결정). 로그인에 성공하면 서버가 세션 쿠키(`JSESSIONID`)를 내려 주고, 이후 요청에 쿠키가 함께 간다. 표의 인증 열: `공개` = 로그인 불필요, `로그인` = 로그인 필요. |
+| 기본 경로 | 리소스 API는 `/api`로 시작한다. Google 로그인 경로는 API 목록을 참고한다. |
+| 데이터 형식 | JSON(UTF-8), 필드 이름은 `camelCase`. |
+| 인증 | `공개`는 세션 없이 호출할 수 있다. `가입 대기`는 명지대 Google 계정 확인을 마친 세션, `로그인`은 활동 회원의 서버 세션이 필요하다. |
 | 시각 | ISO-8601 UTC 문자열. 예: `2026-11-18T02:30:00Z` |
 | ID | 숫자. URL의 ID로 남의 과제·댓글을 수정·삭제하려 하면 서버가 작성자를 확인해 거절한다. |
 | 글자 수 | 앞뒤 공백을 제거한 뒤 글자 단위로 센다. |
@@ -47,30 +47,30 @@
 
 | 기능 ID | Method | URL | 설명 | 인증 |
 | --- | --- | --- | --- | --- |
-| F-19 | `GET` | `/api/summary` | 사이드바 요약 | 공개 |
-| F-01 | `POST` | `/api/members` | 스터디 가입 | 공개 |
-| F-02 | `POST` | `/api/auth/login` | 로그인 | 공개 |
-| F-03 | `POST` | `/api/auth/logout` | 로그아웃 | 로그인 |
+| F-18 | `GET` | `/api/summary` | 사이드바 요약 (회원 수, 과제 수) | 공개 |
+| F-01 | `POST` | `/api/members` | 스터디 첫 가입 완료 | 가입 대기 |
+| F-02 | `GET` | `/oauth2/authorization/google` | 명지대 Google 로그인 시작 | 공개 |
+| F-02 | `GET` | `/login/oauth2/code/google` | 명지대 Google 로그인 콜백 | 공개 |
+| F-03 | `POST` | `/api/auth/logout` | 이 브라우저에서 로그아웃 | 공개 |
 | F-04 | `GET` | `/api/members/me` | 내 정보 조회 | 로그인 |
 | F-05 | `DELETE` | `/api/members/me` | 스터디 탈퇴 | 로그인 |
 | F-06 | `GET` | `/api/members` | 회원 목록 조회·검색 | 로그인 |
 | F-07, F-08 | `GET` | `/api/posts` | 과제 목록 조회·검색 | 로그인 |
-| F-09 | `GET` | `/api/members/me/posts` | 내가 제출한 과제 조회·검색 | 로그인 |
+| F-08, F-09 | `GET` | `/api/members/me/posts` | 내가 제출한 과제 조회·검색 | 로그인 |
 | F-10 | `GET` | `/api/posts/{postId}` | 과제 상세 조회 | 로그인 |
-| F-11 | `POST` | `/api/posts` | 과제 제출 | 로그인 |
-| F-12 | `PUT` | `/api/posts/{postId}` | 과제 수정 | 로그인 (작성자) |
+| F-11 | `POST` | `/api/posts` | 제목·본문으로 과제 제출 | 로그인 |
+| F-12 | `PUT` | `/api/posts/{postId}` | 과제 제목·본문 수정 | 로그인 (작성자) |
 | F-13 | `DELETE` | `/api/posts/{postId}` | 과제 삭제 | 로그인 (작성자) |
-| F-14 | `GET` | `/api/attachments/{attachmentId}` | 첨부파일 다운로드 | 로그인 |
-| F-10 | `GET` | `/api/posts/{postId}/comments` | 댓글·답글 목록 | 로그인 |
-| F-15, F-16 | `POST` | `/api/posts/{postId}/comments` | 댓글·답글 작성 | 로그인 |
-| F-17 | `PATCH` | `/api/comments/{commentId}` | 댓글·답글 수정 | 로그인 (작성자) |
-| F-18 | `DELETE` | `/api/comments/{commentId}` | 댓글·답글 삭제 | 로그인 (작성자) |
+| F-10 | `GET` | `/api/posts/{postId}/comments` | 과제 상세의 댓글·답글 목록 조회 | 로그인 |
+| F-14, F-15 | `POST` | `/api/posts/{postId}/comments` | 댓글·답글 작성 | 로그인 |
+| F-16 | `PATCH` | `/api/comments/{commentId}` | 댓글·답글 수정 | 로그인 (작성자) |
+| F-17 | `DELETE` | `/api/comments/{commentId}` | 댓글·답글 삭제 | 로그인 (작성자) |
 
 ---
 
 ## 2. 회원·인증
 
-### 사이드바 요약 (F-19)
+### 사이드바 요약 (F-18)
 
 `GET /api/summary` · 공개
 
@@ -81,71 +81,23 @@
 
 ### 스터디 가입 (F-01)
 
-`POST /api/members` · 공개
+`POST /api/members` · 가입 대기
 
-- 요청 Body
-  ```json
-  {
-    "name": "이수현",
-    "nickname": "수현",
-    "email": "suhyun@example.com",
-    "password": "study1234!",
-    "interest": "API 설계",
-    "bio": "스프링을 공부하고 있어요."
-  }
-  ```
+- JSON 필드는 `name`(필수, 2~30자), `nickname`(필수, 2~20자), `interest`(선택, 최대 50자), `bio`(선택, 최대 200자)다. 이메일과 Google 식별자는 서버의 가입 대기 세션에서 가져온다.
+- `201 Created` · `{ "memberId": 5, "nickname": "수현" }`을 반환하고 회원 세션을 발급한다.
+- 실패는 `400 INVALID_INPUT`, `401 UNAUTHORIZED`(가입 대기 세션 누락·만료), `409 DUPLICATE_EMAIL`, `409 DUPLICATE_NICKNAME`으로 구분한다.
 
-  | 필드 | 필수 | 제약 |
-  | --- | --- | --- |
-  | `name` | O | 2~30자 |
-  | `nickname` | O | 2~20자, 활동 회원끼리 중복 불가 (대소문자 무시) |
-  | `email` | O | 이메일 형식, 최대 100자, 활동 회원끼리 중복 불가. 소문자로 저장 |
-  | `password` | O | 8~64자 |
-  | `interest` | X | 최대 50자 |
-  | `bio` | X | 최대 200자 |
+### 명지대 Google 로그인 (F-02)
 
-  비밀번호 확인과 공개 정보 확인 체크는 화면에서만 검사하고 보내지 않는다. (결정)
-
-- 성공 `201 Created` · 가입과 동시에 로그인 세션이 만들어진다.
-  ```json
-  {
-    "memberId": 5,
-    "nickname": "수현"
-  }
-  ```
-
-- 실패
-
-  | 상태 | 코드 | 상황 |
-  | --- | --- | --- |
-  | 400 | `INVALID_INPUT` | 길이·형식 위반 (`errors`에 필드별 사유) |
-  | 409 | `DUPLICATE_EMAIL` | 이미 사용 중인 이메일 |
-  | 409 | `DUPLICATE_NICKNAME` | 이미 사용 중인 닉네임 |
-
-### 로그인 (F-02)
-
-`POST /api/auth/login` · 공개
-
-- 요청 Body
-  ```json
-  { "email": "doyun@example.com", "password": "study1234!" }
-  ```
-- 성공 `200 OK` · 응답 헤더 `Set-Cookie: JSESSIONID=...`
-  ```json
-  { "memberId": 1, "nickname": "도윤" }
-  ```
-- 실패
-
-  | 상태 | 코드 | 상황 |
-  | --- | --- | --- |
-  | 400 | `INVALID_INPUT` | 이메일·비밀번호가 비어 있음 |
-  | 401 | `LOGIN_FAILED` | 없는 이메일, 틀린 비밀번호, 탈퇴한 회원 (구분하지 않음) |
+- `GET /oauth2/authorization/google`은 Google 인증 화면으로 리다이렉트한다.
+- `GET /login/oauth2/code/google`은 OpenID Connect 인증 결과를 검증하고 명지대 계정인지 확인한다. 활동 회원이면 회원 세션을 발급한 뒤 게시판으로, 신규 가입이 필요하면 가입 대기 세션을 발급한 뒤 가입 화면으로 이동한다.
+- 인증 취소 또는 검증 실패 시 회원 세션을 발급하지 않는다.
 
 ### 로그아웃 (F-03)
 
-`POST /api/auth/logout` · 로그인
+`POST /api/auth/logout` · 공개
 
-- 성공 `204 No Content` · 세션을 끝낸다.
+- 성공 `204 No Content` · 현재 브라우저의 세션을 끝낸다.
 - 실패: 이미 로그아웃된 상태여도 `204`를 준다. (결정)
 
 ### 내 정보 조회 (F-04)
@@ -177,8 +129,8 @@
 
 - 요청 Body: 없음. 체크와 확인 문구 `탈퇴`는 화면에서 검사한다. (결정)
 - 성공 `204 No Content`
-  - 탈퇴 시각을 기록하고 이름·닉네임·이메일·관심 분야·자기소개·비밀번호를 비운다.
-  - 세션을 끝낸다. 과제·첨부·댓글은 그대로 둔다.
+  - 탈퇴 시각을 기록하고 이름·닉네임·이메일·관심 분야·자기소개·Google 계정 식별자를 비운다.
+  - 현재 세션을 끝내고 다른 기기의 기존 세션도 회원 API에서 차단한다. 과제와 댓글은 유지한다.
 - 실패
 
   | 상태 | 코드 | 상황 |
@@ -245,7 +197,6 @@
         "title": "[2주차] 회원 API 명세 초안과 예외 처리 정리",
         "author": { "memberId": 1, "nickname": "도윤", "withdrawn": false },
         "commentCount": 3,
-        "attachmentCount": 2,
         "createdAt": "2026-11-11T04:00:00Z"
       }
     ],
@@ -264,7 +215,7 @@
   | 400 | `INVALID_SEARCH_SCOPE` | `scope`가 정해진 세 값이 아님 |
   | 401 | `UNAUTHORIZED` | 로그인하지 않음 |
 
-### 내가 제출한 과제 조회·검색 (F-09)
+### 내가 제출한 과제 조회·검색 (F-08, F-09)
 
 `GET /api/members/me/posts?page=0&size=10&scope=ALL&query=` · 로그인
 
@@ -284,15 +235,7 @@
     "mine": true,
     "createdAt": "2026-11-11T04:00:00Z",
     "updatedAt": null,
-    "commentCount": 3,
-    "attachments": [
-      {
-        "attachmentId": 7,
-        "originalName": "회원-API-명세서.md",
-        "contentType": "text/markdown",
-        "sizeBytes": 412
-      }
-    ]
+    "commentCount": 3
   }
   ```
   `mine`은 로그인한 회원이 작성자인지 여부다. 화면의 [수정]·[삭제] 버튼 표시에 쓴다. `updatedAt`이 `null`이 아니면 "수정됨"을 표시한다.
@@ -305,51 +248,38 @@
 
 ### 과제 제출 (F-11)
 
-`POST /api/posts` · 로그인 · `Content-Type: multipart/form-data`
+`POST /api/posts` · 로그인
 
-- 요청 (form-data)
+- 요청 본문 (JSON)
 
-  | 파트 | 타입 | 필수 | 제약 |
+  | 필드 | 타입 | 필수 | 제약 |
   | --- | --- | --- | --- |
   | `title` | 텍스트 | O | 앞뒤 공백 제외 2~100자 |
   | `content` | 텍스트 | O | 앞뒤 공백 제외 1~10,000자 |
-  | `files` | 파일 (여러 개) | X | 최대 5개, 하나당 10MB, 합계 30MB, 허용 확장자만 |
-
-  허용 확장자: `pdf`, `zip`, `md`, `txt`, `png`, `jpg`, `jpeg`, `webp`, `docx`, `pptx`, `json`, `sql`
-
-  JSON이 아닌 multipart를 쓰는 이유: 파일은 JSON 문자열로 담을 수 없어서, 텍스트와 파일을 한 요청에 함께 보내려면 multipart가 필요하다.
 
 - 성공 `201 Created` · 응답 헤더 `Location: /api/posts/114`
   ```json
   { "postId": 114 }
   ```
-- 실패 · 첨부 조건을 하나라도 어기면 과제도 저장하지 않는다. (결정)
+- 실패
 
   | 상태 | 코드 | 상황 |
   | --- | --- | --- |
   | 400 | `INVALID_INPUT` | 제목·내용 길이 위반 |
-  | 400 | `TOO_MANY_FILES` | 파일 5개 초과 |
-  | 400 | `UNSUPPORTED_FILE_TYPE` | 허용하지 않는 확장자 |
-  | 400 | `FILE_TOO_LARGE` | 파일 하나가 10MB 초과 |
-  | 400 | `TOTAL_FILE_SIZE_EXCEEDED` | 합계 30MB 초과 |
   | 401 | `UNAUTHORIZED` | 로그인하지 않음 |
 
 ### 과제 수정 (F-12)
 
-`PUT /api/posts/{postId}` · 로그인 (작성자) · `Content-Type: multipart/form-data`
+`PUT /api/posts/{postId}` · 로그인 (작성자)
 
-- 요청 (form-data)
+- 요청 본문 (JSON)
 
-  | 파트 | 타입 | 필수 | 설명 |
+  | 필드 | 타입 | 필수 | 설명 |
   | --- | --- | --- | --- |
   | `title` | 텍스트 | O | F-11과 같음 |
   | `content` | 텍스트 | O | F-11과 같음 |
-  | `keepAttachmentIds` | 숫자 (여러 개) | X | 남길 기존 첨부 ID. 보내지 않은 기존 첨부는 삭제한다 |
-  | `files` | 파일 (여러 개) | X | 새로 추가할 파일 |
 
-  개수·용량 제한은 `keepAttachmentIds`의 파일과 `files`를 **합쳐서** 검사한다.
-
-  `PATCH`가 아닌 `PUT`을 쓰는 이유: 수정 화면은 바뀐 칸만이 아니라 제목, 내용, 남길 파일 목록을 **전부** 보내고, 서버는 그 상태로 통째로 바꾸기 때문이다.
+  제목과 본문을 모두 보내 교체한다.
 
 - 성공 `200 OK`
   ```json
@@ -360,8 +290,6 @@
   | 상태 | 코드 | 상황 |
   | --- | --- | --- |
   | 400 | `INVALID_INPUT` | 제목·내용 길이 위반 |
-  | 400 | `TOO_MANY_FILES` 외 첨부 오류 | F-11과 같음 |
-  | 400 | `INVALID_ATTACHMENT` | `keepAttachmentIds`에 이 과제의 첨부가 아닌 ID가 있음 |
   | 401 | `UNAUTHORIZED` | 로그인하지 않음 |
   | 403 | `NOT_POST_AUTHOR` | 작성자가 아님 (탈퇴 후 다시 가입한 경우 포함) |
   | 404 | `POST_NOT_FOUND` | 없거나 삭제된 과제 |
@@ -370,7 +298,7 @@
 
 `DELETE /api/posts/{postId}` · 로그인 (작성자)
 
-- 성공 `204 No Content` · 댓글 → 첨부(저장된 파일 포함) → 과제 순으로 완전히 삭제한다.
+- 성공 `204 No Content` · 답글 → 부모 댓글 → 과제 순으로 한 DB 트랜잭션에서 완전히 삭제한다.
 - 실패
 
   | 상태 | 코드 | 상황 |
@@ -378,24 +306,6 @@
   | 401 | `UNAUTHORIZED` | 로그인하지 않음 |
   | 403 | `NOT_POST_AUTHOR` | 작성자가 아님 |
   | 404 | `POST_NOT_FOUND` | 없거나 이미 삭제된 과제 |
-
-### 첨부파일 다운로드 (F-14)
-
-`GET /api/attachments/{attachmentId}` · 로그인
-
-- 성공 `200 OK` · 본문은 JSON이 아니라 **파일 그 자체**다.
-  ```http
-  Content-Type: text/markdown
-  Content-Length: 412
-  Content-Disposition: attachment; filename*=UTF-8''%ED%9A%8C%EC%9B%90-API-%EB%AA%85%EC%84%B8%EC%84%9C.md
-  ```
-  `Content-Disposition`은 브라우저가 화면에 띄우지 않고 내려받게 하고, 한글 원래 파일 이름을 유지하게 한다.
-- 실패 (JSON 오류 응답)
-
-  | 상태 | 코드 | 상황 |
-  | --- | --- | --- |
-  | 401 | `UNAUTHORIZED` | 로그인하지 않음 |
-  | 404 | `ATTACHMENT_NOT_FOUND` | 없거나 삭제된 파일 |
 
 ---
 
@@ -443,9 +353,9 @@
   | 401 | `UNAUTHORIZED` | 로그인하지 않음 |
   | 404 | `POST_NOT_FOUND` | 없거나 삭제된 과제 |
 
-  댓글을 상세 응답에 넣지 않고 따로 둔 이유: 댓글을 쓰거나 지운 뒤에 과제 본문과 첨부까지 다시 받지 않고 댓글만 새로 받으면 된다. (결정)
+  댓글을 상세 응답에 넣지 않고 따로 둔 이유: 댓글을 쓰거나 지운 뒤에 과제 본문까지 다시 받지 않고 댓글만 새로 받으면 된다. (결정)
 
-### 댓글·답글 작성 (F-15, F-16)
+### 댓글·답글 작성 (F-14, F-15)
 
 `POST /api/posts/{postId}/comments` · 로그인
 
@@ -473,7 +383,9 @@
   | 404 | `POST_NOT_FOUND` | 없거나 삭제된 과제 |
   | 404 | `COMMENT_NOT_FOUND` | `parentCommentId`의 댓글이 없음 |
 
-### 댓글·답글 수정 (F-17)
+부모 댓글 검증과 잠금은 [ERD의 트랜잭션 규칙](erd.md)을 따른다.
+
+### 댓글·답글 수정 (F-16)
 
 `PATCH /api/comments/{commentId}` · 로그인 (작성자)
 
@@ -495,7 +407,7 @@
   | 403 | `NOT_COMMENT_AUTHOR` | 작성자가 아님 |
   | 404 | `COMMENT_NOT_FOUND` | 없거나 삭제된 댓글 |
 
-### 댓글·답글 삭제 (F-18)
+### 댓글·답글 삭제 (F-17)
 
 `DELETE /api/comments/{commentId}` · 로그인 (작성자)
 
@@ -516,19 +428,12 @@
 | --- | --- | --- | --- |
 | 400 | `INVALID_INPUT` | 입력값 길이·형식 위반 | `errors`의 필드별 사유를 따른다 |
 | 400 | `INVALID_SEARCH_SCOPE` | 검색 범위 값이 잘못됨 | 검색 범위를 다시 선택해주세요. |
-| 400 | `TOO_MANY_FILES` | 첨부 5개 초과 | 파일은 기존 파일을 포함해 최대 5개까지 첨부할 수 있습니다. |
-| 400 | `UNSUPPORTED_FILE_TYPE` | 허용하지 않는 확장자 | 허용하지 않는 파일 형식이 포함되어 있습니다. |
-| 400 | `FILE_TOO_LARGE` | 파일 하나 10MB 초과 | 파일 하나의 크기는 10 MB 이하여야 합니다. |
-| 400 | `TOTAL_FILE_SIZE_EXCEEDED` | 첨부 합계 30MB 초과 | 첨부파일 전체 크기는 30 MB 이하여야 합니다. |
-| 400 | `INVALID_ATTACHMENT` | 남길 첨부 ID가 이 과제의 것이 아님 | 첨부파일 정보를 다시 확인해주세요. |
 | 400 | `INVALID_PARENT_COMMENT` | 답글을 달 수 없는 댓글 | 답글을 달 수 없는 댓글입니다. |
 | 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인이 필요합니다. |
-| 401 | `LOGIN_FAILED` | 로그인 실패 | 이메일 또는 비밀번호를 확인해주세요. |
 | 403 | `NOT_POST_AUTHOR` | 과제 작성자가 아님 | 본인이 작성한 과제만 수정·삭제할 수 있습니다. |
 | 403 | `NOT_COMMENT_AUTHOR` | 댓글 작성자가 아님 | 본인이 작성한 댓글만 수정·삭제할 수 있습니다. |
 | 404 | `POST_NOT_FOUND` | 과제 없음 | 과제를 찾을 수 없습니다. |
 | 404 | `COMMENT_NOT_FOUND` | 댓글 없음 | 댓글을 찾을 수 없습니다. |
-| 404 | `ATTACHMENT_NOT_FOUND` | 첨부파일 없음 | 첨부파일을 찾을 수 없습니다. |
 | 409 | `DUPLICATE_EMAIL` | 이메일 중복 | 이미 사용 중인 이메일입니다. |
 | 409 | `DUPLICATE_NICKNAME` | 닉네임 중복 | 이미 사용 중인 닉네임입니다. |
 | 500 | `INTERNAL_ERROR` | 서버 내부 오류 | 잠시 후 다시 시도해주세요. |

@@ -1,23 +1,26 @@
 # ERD
 
-> 예시 ERD를 기능 명세서·API 명세서와 대조해 고친 버전이다.
+> 기준은 [노션 기획서](https://app.notion.com/p/41497daea4da8054bda0d205817cb17d)다. [기능 명세](feature-spec.md)와 [API 명세](api-spec.md)를 함께 참고한다.
 
-## 예시 ERD에서 바꾼 점
+댓글 테이블 제약
 
-| 바꾼 곳 | 내용 | 이유 |
-| --- | --- | --- |
-| `members.password_hash` 추가 | `VARCHAR(255)`, 탈퇴 시 NULL | 로그인 기능(F-02)이 있는데 비밀번호 컬럼이 없었다. BCrypt 해시를 저장한다. |
+`comments.post_id`는 필수다. 최상위 댓글은 `parent_comment_id`를 `NULL`로 두고, 답글은 같은 과제의 댓글만 부모로 참조한다. 미삭제 댓글은 본문이 있어야 하고, 삭제된 댓글은 본문을 비운다.
 
-## 대조하며 확인한 점 (변경 없음)
+```sql
+ALTER TABLE comments
+    ADD CONSTRAINT uq_comments_post_comment UNIQUE (post_id, comment_id),
+    ADD CONSTRAINT fk_comments_parent_same_post
+        FOREIGN KEY (post_id, parent_comment_id)
+        REFERENCES comments (post_id, comment_id),
+    ADD CONSTRAINT chk_comments_deleted_content
+        CHECK ((deleted_at IS NULL) = (content IS NOT NULL));
+```
 
-| 항목 | 확인 내용 |
-| --- | --- |
-| 탈퇴 (F-05) | 이름·닉네임·이메일을 NULL로 비우고 `withdrawn_at`을 기록한다. MySQL의 UNIQUE는 NULL 여러 개를 허용하므로 탈퇴자가 여러 명이어도 충돌하지 않고, 같은 이메일로 다시 가입할 수 있다. |
-| 과제 삭제 (F-13) | `assignment_posts`에는 `deleted_at`이 없다. 완전 삭제와 맞는다. 외래키 때문에 댓글 → 첨부 → 과제 순서로 지운다. |
-| 댓글 삭제 (F-18) | `deleted_at` 기록, `content` NULL. 소프트 삭제와 맞는다. |
-| 답글 (F-16) | `parent_comment_id` 자기 참조. 1단계 제한과 "같은 과제의 댓글인지"는 DB가 막을 수 없어 서버에서 검사한다. |
-| 첨부 크기 | `size_bytes INT`는 약 2GB까지 담는다. 파일 하나 10MB 제한에 충분하다. |
-| 닉네임 중복 | 대소문자 무시 비교는 MySQL 기본 콜레이션(`utf8mb4_0900_ai_ci`)으로 처리된다. |
+답글 작성과 부모 댓글 삭제
+
+- 답글을 작성할 때는 트랜잭션 안에서 부모 댓글 행을 `SELECT … FOR UPDATE`로 잠근다. 요청한 과제의 최상위 댓글인지, `deleted_at`이 `NULL`인지 확인한 뒤 답글을 저장하고 커밋한다.
+- 댓글을 삭제할 때는 같은 댓글 행을 잠근 뒤 `content = NULL`과 `deleted_at = 삭제 시각`을 한 번의 `UPDATE`로 반영한다. 부모 댓글 행과 기존 답글은 유지한다.
+- 부모 삭제가 먼저 커밋되면 답글 작성을 거절한다. 답글 작성이 먼저 커밋되면 이후 부모를 삭제해도 작성된 답글은 유지한다.
 
 ## 다이어그램
 
@@ -25,18 +28,17 @@
 erDiagram
     members ||..o{ assignmentPosts : writes
     members ||..o{ comments : writes
-    assignmentPosts ||..o{ attachments : has
     assignmentPosts ||..o{ comments : has
     comments |o..o{ comments : parent_of
 
     members {
         INT member_id PK
-        VARCHAR(30) name "탈퇴 시 NULL"
-        VARCHAR(20) nickname UK "탈퇴 시 NULL"
-        VARCHAR(100) email UK "탈퇴 시 NULL"
-        VARCHAR(255) password_hash "BCrypt, 탈퇴 시 NULL (추가)"
-        VARCHAR(50) interest "NULL 허용"
-        VARCHAR(200) bio "NULL 허용"
+        VARCHAR(255) google_subject UK "NULL 가능, Google sub, 정확히 일치하도록 비교"
+        VARCHAR(30) name "NULL 가능, 탈퇴 시 비움"
+        VARCHAR(20) nickname UK "NULL 가능, 탈퇴 시 비움"
+        VARCHAR(100) email UK "NULL 가능, 탈퇴 시 비움"
+        VARCHAR(50) interest "NULL 가능"
+        VARCHAR(200) bio "NULL 가능"
         DATETIME created_at
         DATETIME updated_at
         DATETIME withdrawn_at "NULL이면 활동 중"
@@ -48,27 +50,17 @@ erDiagram
         VARCHAR(100) title
         TEXT content
         DATETIME created_at
-        DATETIME updated_at "NULL 허용"
-    }
-
-    attachments {
-        INT attachment_id PK
-        INT post_id FK
-        VARCHAR(255) original_name
-        VARCHAR(255) storage_key UK
-        VARCHAR(100) content_type
-        INT size_bytes
-        DATETIME created_at
+        DATETIME updated_at "NULL 가능"
     }
 
     comments {
         INT comment_id PK
         INT post_id FK
         INT author_id FK
-        INT parent_comment_id FK "최상위 댓글이면 NULL"
-        VARCHAR(1000) content "삭제 시 NULL"
+        INT parent_comment_id FK "NULL 가능, post_id와 복합 FK"
+        VARCHAR(1000) content "NULL 가능, 삭제 시 비움"
         DATETIME created_at
-        DATETIME updated_at "NULL 허용"
+        DATETIME updated_at "NULL 가능"
         DATETIME deleted_at "NULL이면 미삭제"
     }
 ```
