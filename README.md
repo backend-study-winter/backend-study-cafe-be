@@ -32,6 +32,42 @@
 | API 문서 | springdoc-openapi, Swagger UI |
 | 개발 환경 | Docker |
 
+## 로컬 실행
+
+JDK 21과 Docker Compose가 필요합니다. Docker Desktop을 사용하는 경우 먼저 실행해 둡니다.
+
+### 버전을 맞추는 파일
+
+- `gradlew`와 `gradlew.bat`은 `gradle/wrapper/gradle-wrapper.properties`에 지정된 Gradle 9.5.1을 내려받아 실행합니다. 별도로 Gradle을 설치할 필요가 없습니다.
+- `build.gradle`의 `java.toolchain`은 컴파일과 테스트에 쓸 JDK의 메이저 버전을 21로 지정합니다. 설치한 JDK는 `java -version`으로 확인합니다.
+- `compose.yaml`은 MySQL 이미지 버전을 `8.4.13.1`로 지정합니다. MySQL은 컨테이너 안에서 3306번 포트를 사용하고, Spring Boot는 내 컴퓨터의 `127.0.0.1:3307`로 접속합니다.
+
+### MySQL과 Spring Boot 실행
+
+저장소 루트에서 실행합니다. `.env`가 이미 있다면 기존 파일을 사용합니다.
+
+```bash
+cp .env.example .env
+docker compose up -d --wait
+./gradlew bootRun --args='--spring.profiles.active=local'
+```
+
+Windows PowerShell에서는 `cp` 대신 `Copy-Item`, `./gradlew` 대신 `.\gradlew.bat`을 사용합니다.
+
+Compose는 `.env`의 설정으로 처음 실행할 때 `backend_study_cafe` DB와 개발용 계정을 만듭니다. Spring Boot는 `local` 프로필에서 같은 `.env`를 읽어 일반 사용자로 접속합니다. 예시 값은 개인 로컬 개발용이며 `.env`는 Git에서 제외됩니다. 값을 바꿀 때는 두 도구가 같은 값으로 읽을 수 있도록 따옴표 없는 `이름=값` 형식을 사용합니다.
+
+`docker compose ps`에서 MySQL이 `healthy`인지 확인합니다. Spring Boot 로그의 `HikariPool-1 - Start completed`는 DB 연결 풀이 시작됐다는 뜻이고, `Tomcat started on port 8080`은 웹 서버가 시작됐다는 뜻입니다. 3307번 포트가 사용 중이면 `.env`의 `MYSQL_PORT`를 바꿉니다.
+
+Spring Boot는 `Ctrl+C`, MySQL은 `docker compose down`으로 종료합니다. 일반 종료 후에도 DB 데이터는 `mysql-data` 볼륨에 남습니다. DB·계정 초기화 값은 빈 볼륨에서 처음 실행할 때 적용됩니다.
+
+### 데이터베이스 테이블과 테스트 회원
+
+Spring Boot를 `local` 프로필로 시작하면 [`schema.sql`](src/main/resources/schema.sql)이 회원(`members`), 과제(`assignment_posts`), 댓글(`comments`) 순서로 필요한 테이블을 만듭니다. `CREATE TABLE IF NOT EXISTS`는 빈 DB를 준비하는 용도이며, 기존 테이블의 구조를 바꾸려면 별도의 `ALTER TABLE`이 필요합니다.
+
+`local` 프로필은 `week1-author@example.test` 이메일로 `1회차 테스트 회원`을 준비합니다. 이미 있는 회원은 재사용합니다. 과제 제출 API를 구현할 때는 이 이메일로 회원을 조회해 반환된 `member_id`를 `author_id`에 사용합니다.
+
+`./gradlew test`는 H2 메모리 DB에서 Spring 시작만 확인합니다. 실제 스키마와 로컬 회원을 확인하려면 Docker의 MySQL에 연결한 상태에서 `local` 프로필로 실행합니다.
+
 ## 스터디 진행 방식
 
 2주 간격으로 총 4회 진행합니다.
