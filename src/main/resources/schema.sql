@@ -41,3 +41,7 @@ CREATE TABLE IF NOT EXISTS comments (
         REFERENCES comments (post_id, comment_id),
     CONSTRAINT chk_comments_deleted_content CHECK ((deleted_at IS NULL) = (content IS NOT NULL))
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+INSERT INTO members (name, nickname, email)
+VALUES ('로컬 테스트 회원 B', '1회차 테스트 회원 B', 'week1-author-b@example.test')
+ON DUPLICATE KEY UPDATE member_id = members.member_id;
