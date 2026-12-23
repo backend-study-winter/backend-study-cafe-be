@@ -1,0 +1,57 @@
+package com.backendstudywinter.studycafe.post;
+
+import com.backendstudywinter.studycafe.common.ErrorResponse;
+import com.backendstudywinter.studycafe.common.InvalidInputException;
+import com.backendstudywinter.studycafe.member.Member;
+import com.backendstudywinter.studycafe.member.MemberRepository;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+public class PostService {
+
+    private static final String TEST_MEMBER_EMAIL = "week1-author@example.test";
+
+    private final MemberRepository memberRepository;
+    private final AssignmentPostRepository postRepository;
+
+    public PostService(MemberRepository memberRepository,
+                       AssignmentPostRepository postRepository){
+        this.memberRepository = memberRepository;
+        this.postRepository = postRepository;
+    }
+
+    @Transactional
+    public PostCreateResponse create(PostCreateRequest request){
+        String title = request.title()== null ? "" : request.title().strip();
+        String content =  request.content() == null? "" : request.content().strip();
+
+        List<ErrorResponse.FieldReason> errors = new ArrayList<>();
+
+        int titleLength = title.codePointCount(0,title.length());
+        if(titleLength <2 || titleLength >100){
+            errors.add(new ErrorResponse.FieldReason("title",
+                    "제목은 앞뒤 공백을 제외하고 2~100자 사이로 입력해주세요."));
+        }
+
+        int contentLength = content.codePointCount(0,content.length());
+        if(contentLength<1 || contentLength >10000){
+            errors.add(new ErrorResponse.FieldReason("content","본문은 앞뒤 공백을 제외하고 1~10,000자로 입력해주세요."));
+        }
+        if(!errors.isEmpty()){
+            throw new InvalidInputException(errors);
+        }
+
+        Member author = memberRepository.findByEmail(TEST_MEMBER_EMAIL)
+                .orElseThrow(()-> new IllegalStateException("테스트 회원이 없습니다."));
+
+        AssignmentPost post = new AssignmentPost(author,title,content);
+
+        AssignmentPost saved = postRepository.save(post);
+
+        return new PostCreateResponse(saved.getId());
+    }
+}
