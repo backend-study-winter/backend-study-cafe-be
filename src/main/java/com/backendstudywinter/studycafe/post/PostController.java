@@ -14,14 +14,21 @@ public class PostController {
 
     private final PostService postService;
 
-    public PostController (PostService postService){
+    public PostController(PostService postService) {
         this.postService = postService;
     }
+
     @PostMapping
-    public ResponseEntity<PostCreateResponse> create (@RequestBody PostCreateRequest request){
+    public ResponseEntity<PostCreateResponse> create(@RequestBody PostCreateRequest request) {
         PostCreateResponse response = postService.create(request);
-        URI location = URI.create("/api/posts/"+ response.postId());
+        URI location = URI.create("/api/posts/" + response.postId());
         return ResponseEntity.created(location).body(response);
+    }
+
+    @GetMapping("/{postId}")
+    public ResponseEntity<PostDetailResponse> getDetail (@PathVariable Integer postId){
+        PostDetailResponse response = postService.getDetail(postId);
+        return ResponseEntity.ok(response);
     }
 
 }

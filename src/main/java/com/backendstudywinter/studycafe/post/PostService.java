@@ -45,8 +45,7 @@ public class PostService {
             throw new InvalidInputException(errors);
         }
 
-        Member author = memberRepository.findByEmail(TEST_MEMBER_EMAIL)
-                .orElseThrow(()-> new IllegalStateException("테스트 회원이 없습니다."));
+        Member author = findCurrentMember();
 
         AssignmentPost post = new AssignmentPost(author,title,content);
 
@@ -54,4 +53,21 @@ public class PostService {
 
         return new PostCreateResponse(saved.getId());
     }
+
+    @Transactional(readOnly = true)
+    public PostDetailResponse getDetail(Integer postId){
+        AssignmentPost post = postRepository.findById(postId)
+                .orElseThrow(()-> new PostNotFoundException());
+
+        Member currentMember = findCurrentMember();
+        boolean mine = post.getAuthor().getId().equals(currentMember.getId());
+
+        return PostDetailResponse.from(post,mine);
+    }
+
+    private Member findCurrentMember(){
+        return memberRepository.findByEmail(TEST_MEMBER_EMAIL)
+                .orElseThrow(()-> new IllegalStateException("테스트 회원이 없습니다."));
+    }
+
 }
