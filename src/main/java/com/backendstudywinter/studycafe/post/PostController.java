@@ -39,5 +39,20 @@ public class PostController {
                 postService.getPosts(page, size)
         );
     }
+
+    // F-10 과제 상세 조회
+    @GetMapping("/{postId}")
+    public ResponseEntity<PostService.PostDetail> getPost(
+            @PathVariable int postId
+    ) {
+        return ResponseEntity.ok(
+                postService.getPost(postId)
+        );
+    }
+
+    public record CreateRequest(String title, String content) {}
+
+    public record CreateResponse(int postId) {}
+
 }
 

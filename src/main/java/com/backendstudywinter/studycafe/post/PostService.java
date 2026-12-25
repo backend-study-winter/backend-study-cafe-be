@@ -101,6 +101,54 @@ public class PostService {
 
         return new PostPage(items, page, size, totalElements, totalPages);
     }
+
+    public PostDetail getPost(int postId) {
+        Integer currentMemberId = findTestMemberId();
+
+        return jdbcClient.sql("""
+                SELECT
+                    p.post_id,
+                    p.title,
+                    p.content,
+                    p.author_id,
+                    m.nickname,
+                    m.withdrawn_at,
+                    p.created_at,
+                    p.updated_at
+                FROM assignment_posts p
+                JOIN members m ON m.member_id = p.author_id
+                WHERE p.post_id = :postId
+                """)
+                .param("postId", postId)
+                .query((rs, rowNum) -> {
+                    boolean withdrawn =
+                            rs.getObject("withdrawn_at") != null;
+
+                    LocalDateTime updatedAt =
+                            rs.getObject("updated_at", LocalDateTime.class);
+
+                    int authorId = rs.getInt("author_id");
+
+                    return new PostDetail(
+                            rs.getInt("post_id"),
+                            rs.getString("title"),
+                            rs.getString("content"),
+                            new Author(
+                                    authorId,
+                                    getNickname(rs.getString("nickname"), withdrawn),
+                                    withdrawn
+                            ),
+                            authorId == currentMemberId,
+                            formatDateTime(rs.getObject("created_at", LocalDateTime.class)),
+                            updatedAt == null
+                                    ? null
+                                    : formatDateTime(updatedAt),
+                            0
+                    );
+                })
+                .optional()
+                .orElseThrow(() -> new PostNotFoundException());
+    }
 }
 
 
