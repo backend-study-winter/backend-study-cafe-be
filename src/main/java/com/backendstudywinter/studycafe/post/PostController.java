@@ -29,3 +29,15 @@ public class PostController {
                 .body(new CreateResponse(postId));
     }
 
+    // F-07 과제 목록 조회
+    @GetMapping
+    public ResponseEntity<PostService.PostPage> getPosts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        return ResponseEntity.ok(
+                postService.getPosts(page, size)
+        );
+    }
+}
+

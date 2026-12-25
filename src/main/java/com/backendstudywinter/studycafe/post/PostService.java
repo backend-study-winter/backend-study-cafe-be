@@ -38,9 +38,9 @@ public class PostService {
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
         jdbcClient.sql("""
-            INSERT INTO assignment_posts (author_id, title, content)
-            VALUES (:authorId, :title, :content)
-            """)
+                        INSERT INTO assignment_posts (author_id, title, content)
+                        VALUES (:authorId, :title, :content)
+                        """)
                 .param("authorId", authorId)
                 .param("title", trimmedTitle)
                 .param("content", trimmedContent)
@@ -54,6 +54,54 @@ public class PostService {
 
         return key.intValue();
     }
+
+    public PostPage getPosts(int page, int size) {
+        validatePage(page, size);
+
+        long totalElements = jdbcClient.sql("""
+                        SELECT COUNT(*)
+                        FROM assignment_posts
+                        """)
+                .query(Long.class)
+                .single();
+
+        List<PostListItem> items = jdbcClient.sql("""
+                        SELECT
+                            p.post_id,
+                            p.title,
+                            p.author_id,
+                            m.nickname,
+                            m.withdrawn_at,
+                            p.created_at
+                        FROM assignment_posts p
+                        JOIN members m ON m.member_id = p.author_id
+                        ORDER BY p.created_at DESC, p.post_id DESC
+                        LIMIT :size OFFSET :offset
+                        """)
+                .param("size", size)
+                .param("offset", (long) page * size)
+                .query((rs, rowNum) -> new PostListItem(
+                        rs.getInt("post_id"),
+                        rs.getString("title"),
+                        new Author(
+                                rs.getInt("author_id"),
+                                getNickname(
+                                        rs.getString("nickname"),
+                                        rs.getObject("withdrawn_at") != null
+                                ),
+                                rs.getObject("withdrawn_at") != null
+                        ),
+                        0,
+                        formatDateTime(rs.getObject("created_at", LocalDateTime.class))
+                )).list();
+
+        int totalPages = (int) Math.ceil(
+                (double) totalElements / size
+        );
+
+        return new PostPage(items, page, size, totalElements, totalPages);
+    }
+}
 
 
 
