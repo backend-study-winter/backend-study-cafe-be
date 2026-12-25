@@ -1,5 +1,6 @@
 package com.backendstudywinter.studycafe.post;
 
+import com.backendstudywinter.studycafe.common.PageResponse;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,5 +31,13 @@ public class PostController {
         PostDetailResponse response = postService.getDetail(postId);
         return ResponseEntity.ok(response);
     }
+
+    @GetMapping
+    public ResponseEntity<PageResponse<PostSummaryResponse>> getList(
+            @RequestParam(defaultValue = "0")int page,
+            @RequestParam(defaultValue = "10")int size){
+        return ResponseEntity.ok(postService.getList(page,size));
+    }
+
 
 }

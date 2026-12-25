@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -19,6 +20,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handlePostNotFound(PostNotFoundException e){
         ErrorResponse body = new ErrorResponse("POST_NOT_FOUND",e.getMessage(),List.of());
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException e){
+        ErrorResponse body = new ErrorResponse("INVALID_INPUT","입력값을 확인해주세요.",
+                List.of(new ErrorResponse.FieldReason(e.getName(),"숫자로 입력해주세요.")));
+        return ResponseEntity.badRequest().body(body);
     }
 
 }

@@ -2,8 +2,13 @@ package com.backendstudywinter.studycafe.post;
 
 import com.backendstudywinter.studycafe.common.ErrorResponse;
 import com.backendstudywinter.studycafe.common.InvalidInputException;
+import com.backendstudywinter.studycafe.common.PageResponse;
 import com.backendstudywinter.studycafe.member.Member;
 import com.backendstudywinter.studycafe.member.MemberRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
@@ -63,6 +68,27 @@ public class PostService {
         boolean mine = post.getAuthor().getId().equals(currentMember.getId());
 
         return PostDetailResponse.from(post,mine);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<PostSummaryResponse> getList(int page, int size){
+        List<ErrorResponse.FieldReason> errors = new ArrayList<>();
+        if(page<0){
+            errors.add(new ErrorResponse.FieldReason("page","페이지는 0 이상이여야 합니다."));
+        }
+        if(size<1 || size>50){
+            errors.add(new ErrorResponse.FieldReason("size","크기는 1~50 사이여야 합니다."));
+        }
+        if(!errors.isEmpty()){
+            throw new InvalidInputException(errors);
+        }
+
+        Sort sort = Sort.by(Sort.Order.desc("createdAt"),Sort.Order.desc("id"));
+        Pageable pageable = PageRequest.of(page,size,sort);
+
+        Page<PostSummaryResponse> result = postRepository.findAll(pageable)
+                .map(post -> PostSummaryResponse.from(post));
+        return PageResponse.from(result);
     }
 
     private Member findCurrentMember(){
