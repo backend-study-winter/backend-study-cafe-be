@@ -2,6 +2,7 @@ package com.backendstudywinter.studycafe.common;
 
 import com.backendstudywinter.studycafe.post.PostNotFoundException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.List;
@@ -29,4 +30,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(body);
     }
 
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleNotReadable(HttpMessageNotReadableException e) {
+        ErrorResponse body = new ErrorResponse("INVALID_INPUT", "입력값을 확인해주세요.",
+                List.of(new ErrorResponse.FieldReason("body", "요청 본문의 형식을 확인해주세요.")));
+        return ResponseEntity.badRequest().body(body);
+    }
 }
+

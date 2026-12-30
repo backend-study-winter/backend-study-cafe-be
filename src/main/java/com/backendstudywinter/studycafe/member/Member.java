@@ -26,9 +26,4 @@ public class Member {
 
     protected Member(){ }
 
-    //public Integer getId() {return id;}
-    //public String ge tNickname() {return nickname;}
-    //public String getEmail() {return email;}
-    //public Instant getWithdrawnAt(){return withdrawnAt;}
-
 }

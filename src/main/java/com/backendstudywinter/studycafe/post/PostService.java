@@ -3,15 +3,14 @@ package com.backendstudywinter.studycafe.post;
 import com.backendstudywinter.studycafe.common.ErrorResponse;
 import com.backendstudywinter.studycafe.common.InvalidInputException;
 import com.backendstudywinter.studycafe.common.PageResponse;
+import com.backendstudywinter.studycafe.member.CurrentMemberProvider;
 import com.backendstudywinter.studycafe.member.Member;
 import com.backendstudywinter.studycafe.member.MemberRepository;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.*;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
+import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,12 +19,12 @@ public class PostService {
 
     private static final String TEST_MEMBER_EMAIL = "week1-author@example.test";
 
-    private final MemberRepository memberRepository;
+    private final CurrentMemberProvider currentMemberProvider;
     private final AssignmentPostRepository postRepository;
 
-    public PostService(MemberRepository memberRepository,
+    public PostService(CurrentMemberProvider currentMemberProvider,
                        AssignmentPostRepository postRepository){
-        this.memberRepository = memberRepository;
+        this.currentMemberProvider = currentMemberProvider;
         this.postRepository = postRepository;
     }
 
@@ -36,21 +35,20 @@ public class PostService {
 
         List<ErrorResponse.FieldReason> errors = new ArrayList<>();
 
-        int titleLength = title.codePointCount(0,title.length());
-        if(titleLength <2 || titleLength >100){
+        if(isInvalidLength(title,2,100)){
             errors.add(new ErrorResponse.FieldReason("title",
-                    "제목은 앞뒤 공백을 제외하고 2~100자 사이로 입력해주세요."));
+                    "제목은 앞뒤 공백을 제외하고 2~100자로 입력해주세요."));
+        }
+        if(isInvalidLength(content,1,10000)){
+            errors.add(new ErrorResponse.FieldReason("content",
+                    "내용은 1~10,000자로 입력해주세요."));
         }
 
-        int contentLength = content.codePointCount(0,content.length());
-        if(contentLength<1 || contentLength >10000){
-            errors.add(new ErrorResponse.FieldReason("content","본문은 앞뒤 공백을 제외하고 1~10,000자로 입력해주세요."));
-        }
         if(!errors.isEmpty()){
             throw new InvalidInputException(errors);
         }
 
-        Member author = findCurrentMember();
+        Member author = currentMemberProvider.getCurrentMember();
 
         AssignmentPost post = new AssignmentPost(author,title,content);
 
@@ -64,7 +62,7 @@ public class PostService {
         AssignmentPost post = postRepository.findById(postId)
                 .orElseThrow(()-> new PostNotFoundException());
 
-        Member currentMember = findCurrentMember();
+        Member currentMember = currentMemberProvider.getCurrentMember();
         boolean mine = post.getAuthor().getId().equals(currentMember.getId());
 
         return PostDetailResponse.from(post,mine);
@@ -86,14 +84,32 @@ public class PostService {
         Sort sort = Sort.by(Sort.Order.desc("createdAt"),Sort.Order.desc("id"));
         Pageable pageable = PageRequest.of(page,size,sort);
 
+        if((long) page *size > Integer.MAX_VALUE){
+            Page<PostSummaryResponse> empty=
+                    new PageImpl<>(List.of(), pageable,postRepository.count());
+            return PageResponse.from(empty);
+        }
+
         Page<PostSummaryResponse> result = postRepository.findAll(pageable)
                 .map(post -> PostSummaryResponse.from(post));
         return PageResponse.from(result);
     }
 
-    private Member findCurrentMember(){
-        return memberRepository.findByEmail(TEST_MEMBER_EMAIL)
-                .orElseThrow(()-> new IllegalStateException("테스트 회원이 없습니다."));
+
+
+    private boolean isInvalidLength(String text, int min, int max){
+        return countCharacters(text) < min
+                || text.codePointCount(0,text.length()) > max;
+    }
+
+    private int countCharacters(String text){
+        BreakIterator iterator = BreakIterator.getCharacterInstance();
+        iterator.setText(text);
+        int count = 0;
+        while (iterator.next() != BreakIterator.DONE){
+            count++;
+        }
+        return count;
     }
 
 }
