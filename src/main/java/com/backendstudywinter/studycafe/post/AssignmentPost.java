@@ -22,10 +22,10 @@ public class AssignmentPost {
     @JoinColumn(name = "author_id")
     private Member author;
 
-    @Column(nullable = false,length = 100)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String title;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "MEDIUMTEXT")
     private String content;
 
     @Column(name = "created_at",nullable = false)

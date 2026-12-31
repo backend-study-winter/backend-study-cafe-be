@@ -17,13 +17,30 @@ CREATE TABLE IF NOT EXISTS members (
 CREATE TABLE IF NOT EXISTS assignment_posts (
     post_id INT AUTO_INCREMENT PRIMARY KEY,
     author_id INT NOT NULL,
-    title VARCHAR(100) NOT NULL,
-    content TEXT NOT NULL,
+    title TEXT NOT NULL,
+    content MEDIUMTEXT NOT NULL,
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6),
     CONSTRAINT fk_assignment_posts_author FOREIGN KEY (author_id) REFERENCES members (member_id),
     INDEX idx_assignment_posts_created_at_post_id (created_at DESC, post_id DESC)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+-- Upgrade existing local databases initialized with VARCHAR(100) and TEXT.
+SET @post_text_ddl = IF(
+    EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = DATABASE()
+          AND table_name = 'assignment_posts'
+          AND ((column_name = 'title' AND data_type = 'varchar')
+            OR (column_name = 'content' AND data_type = 'text'))
+    ),
+    'ALTER TABLE assignment_posts MODIFY COLUMN title TEXT NOT NULL, MODIFY COLUMN content MEDIUMTEXT NOT NULL',
+    'DO 0'
+);
+PREPARE post_text_migration FROM @post_text_ddl;
+EXECUTE post_text_migration;
+DEALLOCATE PREPARE post_text_migration;
 
 CREATE TABLE IF NOT EXISTS comments (
     comment_id INT AUTO_INCREMENT PRIMARY KEY,
