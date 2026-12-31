@@ -47,8 +47,8 @@ erDiagram
     assignmentPosts["assignment_posts"] {
         INT post_id PK
         INT author_id FK
-        VARCHAR(100) title
-        TEXT content
+        TEXT title
+        MEDIUMTEXT content
         DATETIME created_at
         DATETIME updated_at "NULL 가능"
     }
