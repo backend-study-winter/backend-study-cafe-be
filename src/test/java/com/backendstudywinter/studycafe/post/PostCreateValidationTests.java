@@ -2,6 +2,8 @@ package com.backendstudywinter.studycafe.post;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -60,10 +62,36 @@ class PostCreateValidationTests {
                 .andExpect(jsonPath("$.errors[0].reason").value("제목이 저장 가능한 크기를 초과했습니다."));
     }
 
+    @Test
+    void acceptsNumericTextAndRejectsNullWithFieldError() throws Exception {
+        submit(quoted("123"), quoted("456")).andExpect(status().isCreated());
+        submit("null", quoted("내용"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("title"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"123", "true", "[]", "{}"})
+    void rejectsNonStringValuesInBothFields(String value) throws Exception {
+        expectUnreadable(submit(value, quoted("내용")));
+        expectUnreadable(submit(quoted("제목"), value));
+    }
+
+    @Test
+    void preservesErrorContractForMalformedJson() throws Exception {
+        expectUnreadable(mvc.perform(post("/api/posts").contentType(MediaType.APPLICATION_JSON).content("{")));
+    }
+
     private ResultActions submit(String title, String content) throws Exception {
         return mvc.perform(post("/api/posts")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":" + title + ",\"content\":" + content + "}"));
+    }
+
+    private static void expectUnreadable(ResultActions result) throws Exception {
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.errors[0].field").value("body"));
     }
 
     private static String quoted(String text) {
